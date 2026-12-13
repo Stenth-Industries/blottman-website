@@ -26,7 +26,7 @@ export default function AboutLeslie() {
   requirePublished(PATH);
   if (!LESLIE.bio.length) throw new Error("About page approved without an approved bio");
   const since = new Date(`${LESLIE.licence.since}T12:00:00Z`).toLocaleDateString("en-CA", { year: "numeric", month: "long", timeZone: "UTC" });
-  const ld = ldGraph([personNode(LESLIE), breadcrumbNode(PATH, CRUMBS)]);
+  const ld = ldGraph([personNode(LESLIE, { profilePublished: true }), breadcrumbNode(PATH, CRUMBS)]);
 
   return (
     <>

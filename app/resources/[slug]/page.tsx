@@ -4,7 +4,8 @@ import ArticleLayout from "@/components/content/ArticleLayout";
 import { findPublishedArticle, publishedArticles } from "@/lib/articles";
 import { BUSINESS_NAME } from "@/lib/content";
 import { LESLIE, PEOPLE } from "@/lib/people";
-import { articleFaqNode, articleNodes, breadcrumbNode, ldGraph, pageMetadata, personId, BUSINESS_ID } from "@/lib/seo";
+import { LICENSED_REVIEWERS, isPagePublished, type GatedPath } from "@/lib/publishing";
+import { articleFaqNode, articleNodes, breadcrumbNode, ldGraph, pageMetadata, personId, personNode, BUSINESS_ID } from "@/lib/seo";
 
 // Only approved articles are built; any other slug is a 404 (dynamicParams = false).
 export const dynamicParams = false;
@@ -26,7 +27,7 @@ export default function ArticlePage({ params }: Props) {
   const { approval } = a.publication;
   const path = `/resources/${a.slug}`;
   const crumbs = [{ name: "Home", path: "/" }, { name: "Resources", path: "/resources" }, { name: a.title, path }];
-  const reviewer = Object.values(PEOPLE).find((p) => p.name === approval.reviewedBy);
+  const reviewer = PEOPLE[approval.reviewedBy];
   const ld = ldGraph([
     ...articleNodes({
       path,
@@ -35,10 +36,12 @@ export default function ArticlePage({ params }: Props) {
       publishedOn: a.publishedOn,
       updatedOn: a.updatedOn,
       author: { "@id": a.author === "business" ? BUSINESS_ID : personId(PEOPLE[a.author]?.path ?? LESLIE.path) },
-      reviewer: { name: approval.reviewedBy, "@id": reviewer ? personId(reviewer.path) : undefined },
+      reviewer: { name: LICENSED_REVIEWERS[approval.reviewedBy]?.name ?? approval.reviewedBy, "@id": reviewer ? personId(reviewer.path) : undefined },
       reviewedOn: approval.reviewedOn,
       sources: a.sources,
     }),
+    // Define the reviewer in this page's own graph, so reviewedBy never points at an undefined node.
+    ...(reviewer ? [personNode(reviewer, { profilePublished: isPagePublished(reviewer.path as GatedPath) })] : []),
     breadcrumbNode(path, crumbs),
     ...(a.faqs.length ? [articleFaqNode(path, a.faqs)] : []),
   ]);

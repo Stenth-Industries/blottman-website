@@ -135,12 +135,13 @@ export function personNode(p: {
   jobTitle: string;
   licence: { className: string; number: string; regulator: string; registerUrl: string };
   sameAs: string[];
-}): Node {
+}, opts: { profilePublished: boolean }): Node {
   return {
     "@type": "Person",
     "@id": personId(p.path),
     name: p.name,
-    url: absUrl(p.path),
+    // Only point at the profile page once it is itself published (never at a 404).
+    ...(opts.profilePublished ? { url: absUrl(p.path) } : {}),
     jobTitle: p.jobTitle,
     worksFor: { "@id": BUSINESS_ID },
     hasCredential: {

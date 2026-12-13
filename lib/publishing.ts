@@ -1,6 +1,8 @@
 // ---------------------------------------------------------------------------
 // Publication gate: the single source of truth for whether a content page is public.
 //
+// THIS REPOSITORY IS PUBLIC. Draft wording never goes in it, only approved text.
+//
 // Rules (agreed Dec 2026, see docs repo proposals/content-implementation-plan-2026-12-13.md):
 // - Every new page and article starts as { status: "draft" }.
 // - A draft is a genuine 404: its route calls notFound() and articles are left out of
@@ -16,12 +18,30 @@
 export type ISODate = string; // YYYY-MM-DD
 
 export type Approval = {
-  /** Who approved publication, as a person's name (the client). */
+  /** Who approved publication: a key of CLIENT_APPROVERS. */
   approvedBy: string;
   approvedOn: ISODate;
-  /** The licensed professional who reviewed the substance, by name. */
+  /** The licensed professional who reviewed the substance: a key of LICENSED_REVIEWERS. */
   reviewedBy: string;
   reviewedOn: ISODate;
+  /**
+   * The signed approval itself, kept in the PRIVATE docs repo (content/approvals/...),
+   * e.g. the returned review pack or the approving email saved as PDF. sha256 is the
+   * file's hash, so the published page is tied to one specific, checkable document.
+   * Names and dates alone are not an approval.
+   */
+  record: { ref: string; sha256: string };
+};
+
+// People who may review legal substance: licensees on the Law Society of Ontario register.
+// Add someone only after checking the register; licensedSince is from the register record.
+export const LICENSED_REVIEWERS: Record<string, { name: string; lso: string; licensedSince: ISODate }> = {
+  "leslie-rivas": { name: "Leslie Rivas", lso: "P19974", licensedSince: "2024-01-26" },
+};
+
+// People who may approve publication for the business.
+export const CLIENT_APPROVERS: Record<string, { name: string }> = {
+  "leslie-rivas": { name: "Leslie Rivas" },
 };
 
 export type Publication = { status: "draft" } | { status: "approved"; approval: Approval };
@@ -73,14 +93,20 @@ export function publicationProblems(entry: Gated, today: Date = new Date()): str
   const a = p.approval;
   const todayIso = today.toISOString().slice(0, 10);
 
-  for (const [field, name] of [["approvedBy", a.approvedBy], ["reviewedBy", a.reviewedBy]] as const) {
-    const v = (name ?? "").trim();
-    if (v.length < 3 || NOT_A_REVIEWER.test(v)) problems.push(`${field} must name a real person (got "${name ?? ""}")`);
-  }
+  const reviewer = LICENSED_REVIEWERS[a.reviewedBy];
+  if (!reviewer) problems.push(`reviewedBy "${a.reviewedBy ?? ""}" is not a licensed reviewer in LICENSED_REVIEWERS`);
+  if (!CLIENT_APPROVERS[a.approvedBy]) problems.push(`approvedBy "${a.approvedBy ?? ""}" is not in CLIENT_APPROVERS`);
+  if (NOT_A_REVIEWER.test((a.reviewedBy ?? "").trim())) problems.push("reviewedBy is a placeholder, not a person");
+  const ref = a.record?.ref ?? "";
+  if (!/^content\/approvals\/[A-Za-z0-9._\/-]+\.(pdf|eml|docx|md)$/.test(ref))
+    problems.push(`record.ref must point to the signed approval in the private docs repo (content/approvals/...), got "${ref}"`);
+  if (!/^[a-f0-9]{64}$/.test(a.record?.sha256 ?? "")) problems.push("record.sha256 must be the 64-character SHA-256 of the approval record");
   for (const [field, d] of [["approvedOn", a.approvedOn], ["reviewedOn", a.reviewedOn]] as const) {
     if (!isIsoDate(d ?? "")) problems.push(`${field} must be a YYYY-MM-DD date (got "${d ?? ""}")`);
     else if (d > todayIso) problems.push(`${field} ${d} is in the future`);
   }
+  if (reviewer && isIsoDate(a.reviewedOn ?? "") && a.reviewedOn < reviewer.licensedSince)
+    problems.push(`reviewedOn ${a.reviewedOn} is before the reviewer was licensed (${reviewer.licensedSince})`);
   if (isIsoDate(a.approvedOn ?? "") && isIsoDate(a.reviewedOn ?? "") && a.approvedOn < a.reviewedOn)
     problems.push("approvedOn is before reviewedOn: approval must follow the professional review");
 

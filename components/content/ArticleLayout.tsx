@@ -1,5 +1,6 @@
 import type { Article } from "@/lib/articles/types";
 import { PEOPLE } from "@/lib/people";
+import { LICENSED_REVIEWERS } from "@/lib/publishing";
 import Footer from "@/components/Footer";
 import QuoteForm from "@/components/QuoteForm";
 import FloatingActions from "@/components/FloatingActions";
@@ -21,7 +22,7 @@ export default function ArticleLayout({ article, crumbs }: { article: Article; c
   if (article.publication.status !== "approved") throw new Error("ArticleLayout rendered an unapproved article");
   const { approval } = article.publication;
   const author = article.author === "business" ? null : PEOPLE[article.author] ?? null;
-  const reviewer = Object.values(PEOPLE).find((p) => p.name === approval.reviewedBy) ?? null;
+  const reviewer = PEOPLE[approval.reviewedBy] ?? null;
 
   return (
     <>
@@ -32,7 +33,7 @@ export default function ArticleLayout({ article, crumbs }: { article: Article; c
           <Attribution
             author={author}
             reviewer={reviewer}
-            reviewerName={approval.reviewedBy}
+            reviewerName={LICENSED_REVIEWERS[approval.reviewedBy]?.name ?? approval.reviewedBy}
             publishedOn={article.publishedOn}
             updatedOn={article.updatedOn}
             reviewedOn={approval.reviewedOn}
