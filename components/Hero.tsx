@@ -119,7 +119,7 @@ export default function Hero({
               <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-2xl border border-gold/25 ring-1 ring-inset ring-white/10">
                 <Image
                   src="/leslie-office.webp"
-                  alt="Leslie Rivas — Blottman Legal Services, Ontario traffic ticket defence"
+                  alt="Leslie Rivas of Blottman Legal Services, Ontario traffic ticket defence"
                   fill
                   sizes="80px"
                   className="object-cover object-top"
@@ -159,7 +159,7 @@ export default function Hero({
                   visitor gets the 80px variant in the figure above instead. */}
               <Image
                 src="/leslie-office.webp"
-                alt="Leslie Rivas — Blottman Legal Services, Ontario traffic ticket defence"
+                alt="Leslie Rivas of Blottman Legal Services, Ontario traffic ticket defence"
                 fill
                 sizes="330px"
                 className="object-cover object-top brightness-95"

@@ -5,7 +5,7 @@ name: Checks
 on:
   pull_request:
   push:
-    branches-ignore: [main]
+    branches-ignore: [main, indexnow-state]
 
 permissions:
   contents: read
@@ -25,6 +25,8 @@ jobs:
         run: npm run guardrails
       - name: Guardrails self-test (the checks catch what they should)
         run: npm run test:guardrails
+      - name: IndexNow notifier tests (mocked, no network)
+        run: npm run test:indexnow
       - name: Typecheck
         run: npx tsc --noEmit
       - name: Production build

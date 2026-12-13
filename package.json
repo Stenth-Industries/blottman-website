@@ -9,7 +9,8 @@
     "lint": "next lint",
     "guardrails": "node scripts/guardrails.mjs",
     "test:guardrails": "node scripts/test-guardrails.mjs",
-    "check": "npm run guardrails && npm run test:guardrails && tsc --noEmit && next build"
+    "test:indexnow": "node --test scripts/indexnow/notify.test.mjs",
+    "check": "npm run guardrails && npm run test:guardrails && npm run test:indexnow && tsc --noEmit && next build"
   },
   "dependencies": {
     "@vercel/analytics": "^2.0.1",
