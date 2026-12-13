@@ -214,12 +214,19 @@ test("permanent failures (400/403/422) are not retried", async () => {
   }
 });
 
-test("dry-run never POSTs but advances the manifest", async () => {
+test("dry-run never POSTs and keeps changes pending until live mode sends them", async () => {
   const { dir, fetchImpl, s } = await baselined();
   s.routes["/speeding"] = "Changed";
   const r = await run(base(dir, fetchImpl, { mode: "dry-run" }));
   assert.equal(r.status, "dry-run"); assert.deepEqual(r.urls, [`${ORIGIN}/speeding`]); assert.equal(s.posts.length, 0);
-  assert.equal((await run(base(dir, fetchImpl, { mode: "dry-run" }))).status, "no-changes");
+  s.routes["/privacy"] = "Privacy v2";
+  const r2 = await run(base(dir, fetchImpl, { mode: "dry-run" }));
+  assert.deepEqual(r2.urls, [`${ORIGIN}/privacy`, `${ORIGIN}/speeding`], "earlier dry-run change is still pending");
+  assert.equal(s.posts.length, 0);
+  const live = await run(base(dir, fetchImpl));
+  assert.equal(live.status, "received");
+  assert.deepEqual(s.posts[0].urlList, [`${ORIGIN}/privacy`, `${ORIGIN}/speeding`]);
+  assert.equal((await run(base(dir, fetchImpl))).status, "no-changes");
 });
 
 test("Retry-After: delay-seconds and HTTP-date forms are honoured, capped at 60 s", async () => {

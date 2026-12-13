@@ -44,7 +44,7 @@ Branch `indexnow-state` (created by the first run; holds only JSON and a `vercel
 
 | Action | How |
 |---|---|
-| Activate (dry-run first) | Repository variable `INDEXNOW_MODE` = `dry-run`. The next production deploy records the baseline; later deploys log what *would* be sent. |
+| Activate (dry-run first) | Repository variable `INDEXNOW_MODE` = `dry-run`. The next production deploy records the baseline; later deploys log what *would* be sent and keep those URLs pending, so the first live run sends them. |
 | Go live (needs approval) | Change `INDEXNOW_MODE` to `live`. |
 | Turn off | Delete the variable (or set `off`). The sitemap keeps working. |
 | Retry pending / re-check now | Actions, IndexNow, *Run workflow* (uses whatever production serves). |

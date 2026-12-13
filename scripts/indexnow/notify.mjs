@@ -256,7 +256,8 @@ export async function run(opts) {
   const key = await checkKeyFile(fetchImpl, origin, config.keyFile);
   if (mode === "dry-run") {
     log(`indexnow: dry-run would submit:\n  ${urlList.join("\n  ")}`);
-    return done("dry-run", { count: urlList.length, urls: urlList, dedupeKey, keyFile: key.ok ? "ok" : key.reason, ...detail }, manifest);
+    // Nothing was sent, so keep these URLs pending: live mode submits them later instead of losing them.
+    return done("dry-run", { count: urlList.length, urls: urlList, dedupeKey, keyFile: key.ok ? "ok" : key.reason, ...detail }, { ...manifest, pending: urlList });
   }
   if (!key.ok) {
     return done("key-unavailable", { count: urlList.length, urls: urlList, error: key.reason, failed: true, ...detail }, { ...manifest, pending: urlList });
