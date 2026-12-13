@@ -15,7 +15,7 @@ import { BUSINESS_NAME, FAQS, PHONE_TEL, type TicketPage } from "@/lib/content";
 // ---------------------------------------------------------------------------
 
 export const SITE_URL = "https://blottman.ca";
-export const SITE_TITLE = "Ontario Traffic Ticket Defence, Protect Your Record | Blottman Legal Services";
+export const SITE_TITLE = "Ontario Traffic Ticket Defence | Blottman Legal Services";
 export const SITE_DESCRIPTION =
   "Fight speeding, careless, stunt driving and other Ontario traffic tickets. We work to protect your driving record and insurance rates. Free case review.";
 
@@ -119,3 +119,107 @@ export function pageMetadata({ path, title, description }: { path: string; title
 
 export const ticketMetadata = (page: TicketPage): Metadata =>
   pageMetadata({ path: `/${page.slug}`, title: page.metaTitle, description: page.metaDescription });
+
+// ---------------------------------------------------------------------------
+// Content pages (About, Resources, articles). Used only by routes that pass the
+// publication gate in lib/publishing.ts, so drafts never emit any of this.
+// ---------------------------------------------------------------------------
+
+export const personId = (path: string) => `${absUrl(path)}#person`;
+
+// A licensed person, linked to the business and to her regulator record.
+// Only fields from lib/people.ts (verified facts) go in.
+export function personNode(p: {
+  name: string;
+  path: string;
+  jobTitle: string;
+  licence: { className: string; number: string; regulator: string; registerUrl: string };
+  sameAs: string[];
+}): Node {
+  return {
+    "@type": "Person",
+    "@id": personId(p.path),
+    name: p.name,
+    url: absUrl(p.path),
+    jobTitle: p.jobTitle,
+    worksFor: { "@id": BUSINESS_ID },
+    hasCredential: {
+      "@type": "EducationalOccupationalCredential",
+      credentialCategory: "licence",
+      name: `${p.licence.className} licence ${p.licence.number}`,
+      recognizedBy: { "@type": "Organization", name: p.licence.regulator, url: "https://lso.ca" },
+      url: p.licence.registerUrl,
+    },
+    sameAs: p.sameAs,
+  };
+}
+
+// Breadcrumbs: [{ name, path }], home first.
+export function breadcrumbNode(path: string, crumbs: { name: string; path: string }[]): Node {
+  return {
+    "@type": "BreadcrumbList",
+    "@id": `${absUrl(path)}#breadcrumb`,
+    itemListElement: crumbs.map((c, i) => ({
+      "@type": "ListItem",
+      position: i + 1,
+      name: c.name,
+      item: absUrl(c.path),
+    })),
+  };
+}
+
+// An approved article: the WebPage (with its professional review) and the Article.
+export function articleNodes(a: {
+  path: string;
+  title: string;
+  description: string;
+  publishedOn: string;
+  updatedOn: string;
+  author: { "@id": string };
+  reviewer: { name: string; "@id"?: string };
+  reviewedOn: string;
+  sources: { url: string }[];
+}): Node[] {
+  const url = absUrl(a.path);
+  return [
+    {
+      "@type": "WebPage",
+      "@id": `${url}#webpage`,
+      url,
+      name: a.title,
+      isPartOf: { "@id": WEBSITE_ID },
+      breadcrumb: { "@id": `${url}#breadcrumb` },
+      reviewedBy: a.reviewer["@id"] ? { "@id": a.reviewer["@id"] } : { "@type": "Person", name: a.reviewer.name },
+      lastReviewed: a.reviewedOn,
+      inLanguage: "en-CA",
+    },
+    {
+      "@type": "Article",
+      "@id": `${url}#article`,
+      headline: a.title,
+      description: a.description,
+      mainEntityOfPage: { "@id": `${url}#webpage` },
+      datePublished: a.publishedOn,
+      dateModified: a.updatedOn,
+      author: a.author,
+      publisher: { "@id": BUSINESS_ID },
+      citation: a.sources.map((s) => s.url),
+      inLanguage: "en-CA",
+    },
+  ];
+}
+
+// "[label](/path)" -> "label", for text that goes into structured data.
+export const stripLinks = (text: string) => text.replace(/\[([^\]]+)\]\([^)]+\)/g, "$1");
+
+// FAQPage from an approved article's own questions (visible on the page).
+export function articleFaqNode(path: string, faqs: { q: string; a: string }[]): Node {
+  const url = absUrl(path);
+  return {
+    "@type": "FAQPage",
+    "@id": `${url}#faq`,
+    url,
+    isPartOf: { "@id": WEBSITE_ID },
+    mainEntity: faqs.map(({ q, a }) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: stripLinks(a) } })),
+  };
+}
