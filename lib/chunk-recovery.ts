@@ -38,7 +38,7 @@ export const CHUNK_RECOVERY_SCRIPT = `(function () {
   var RETRY_KEY = "bl_chunk_retry", FORM_KEY = "bl_chunk_form";
   var RETRY_WINDOW = 5 * 60 * 1000, FORM_TTL = 10 * 60 * 1000;
   var CRAWLER = /bot|crawl|spider|slurp|Google-InspectionTool|Chrome-Lighthouse/i.test(navigator.userAgent || "");
-  var st = { failed: null, reloading: false, snapshot: null, head: null, htmlClass: "", listeners: [] };
+  var st = { failed: null, reloading: false, snapshot: null, snapPath: null, head: null, headPath: null, htmlClass: "", listeners: [] };
 
   function store() { try { var s = window.sessionStorage; s.setItem("bl_probe", "1"); s.removeItem("bl_probe"); return s; } catch (e) { return null; } }
   function isChunk(u) { return typeof u === "string" && u.indexOf("/_next/static/") !== -1 && /\\.js(\\?|$)/.test(u); }
@@ -62,6 +62,14 @@ export const CHUNK_RECOVERY_SCRIPT = `(function () {
     unhide(c);
     var bad = c.querySelectorAll("script:not([type='application/ld+json']),noscript,iframe,#bl-recovery-banner,#bl-recovery-banner-plain");
     for (var i = 0; i < bad.length; i++) bad[i].parentNode.removeChild(bad[i]);
+    // Inert copy only: no inline handlers, no javascript: URLs (the server HTML has none today).
+    var all = c.querySelectorAll("*");
+    for (var j = 0; j < all.length; j++) {
+      for (var a = all[j].attributes.length - 1; a >= 0; a--) {
+        var at = all[j].attributes[a];
+        if (/^on/i.test(at.name) || (/^(href|src|action|formaction|xlink:href)$/i.test(at.name) && /^\s*javascript:/i.test(at.value))) all[j].removeAttribute(at.name);
+      }
+    }
     return c.innerHTML;
   }
   function usable(body) { return !!body && !!body.querySelector("footer") && !!body.querySelector("main"); }
@@ -74,10 +82,12 @@ export const CHUNK_RECOVERY_SCRIPT = `(function () {
     var els = document.head.querySelectorAll(HEAD_SEL), out = [];
     for (var i = 0; i < els.length; i++) out.push(els[i].cloneNode(true));
     st.head = out;
+    st.headPath = location.pathname;
     st.htmlClass = document.documentElement.className;
   }
   function restoreHead() {
-    if (!st.head) return;
+    // Never put one route's title/canonical on another (e.g. after a client-side navigation).
+    if (!st.head || st.headPath !== location.pathname) return;
     if (st.htmlClass && document.documentElement.className.indexOf(st.htmlClass) === -1) document.documentElement.className += " " + st.htmlClass;
     if (st.failed) document.documentElement.setAttribute("data-chunk-error", "1");
     for (var i = 0; i < st.head.length; i++) {
@@ -96,9 +106,15 @@ export const CHUNK_RECOVERY_SCRIPT = `(function () {
   }
   function takeSnapshot() {
     takeHead();
-    if (!st.snapshot && usable(document.body) && document.readyState !== "loading") st.snapshot = clean(document.body);
+    if (!st.snapshot && usable(document.body) && document.readyState !== "loading") {
+      st.snapshot = clean(document.body);
+      st.snapPath = location.pathname;
+    }
   }
   function getSnapshot() {
+    // Copies belong to the route they were taken on; drop them if the URL has moved on.
+    if (st.snapPath && st.snapPath !== location.pathname) { st.snapshot = null; st.snapPath = null; }
+    if (st.headPath && st.headPath !== location.pathname) { st.head = null; st.headPath = null; }
     takeSnapshot();
     if (st.snapshot) return Promise.resolve(st.snapshot);
     // React already replaced the page: ask the server for the same HTML again.
@@ -107,9 +123,10 @@ export const CHUNK_RECOVERY_SCRIPT = `(function () {
       if (!st.head && d.head.querySelector("link[rel='canonical']")) {
         var els = d.head.querySelectorAll(HEAD_SEL); st.head = [];
         for (var i = 0; i < els.length; i++) st.head.push(document.importNode(els[i], true));
+        st.headPath = location.pathname;
         st.htmlClass = d.documentElement.className;
       }
-      if (usable(d.body)) st.snapshot = clean(d.body);
+      if (usable(d.body)) { st.snapshot = clean(d.body); st.snapPath = location.pathname; }
       return st.snapshot;
     }).catch(function () { return null; });
   }
@@ -178,6 +195,17 @@ export const CHUNK_RECOVERY_SCRIPT = `(function () {
     if (!saved || saved.p !== location.pathname || Date.now() - saved.t > FORM_TTL) return;
     for (var j = 0; j < saved.v.length; j++) { var el = byKey[saved.v[j][0]]; if (el && !changed(el)) setValue(el, saved.v[j][1]); }
   }
+  // Page stuck without React after the reload: show what was typed before it (plain DOM
+  // values; kept in storage for a manual reload, expires after FORM_TTL).
+  function fillFromSaved() {
+    var s = store(), raw = s && s.getItem(FORM_KEY), saved;
+    if (!raw) return;
+    try { saved = JSON.parse(raw); } catch (e) { return; }
+    if (!saved || saved.p !== location.pathname || Date.now() - saved.t > FORM_TTL) return;
+    var all = formFields(), byKey = {};
+    for (var i = 0; i < all.length; i++) byKey[all[i].k] = all[i].el;
+    for (var j = 0; j < saved.v.length; j++) { var el = byKey[saved.v[j][0]]; if (el && !changed(el)) el.value = saved.v[j][1]; }
+  }
   function watchHydration() {
     var tries = 0;
     (function wait() {
@@ -244,22 +272,29 @@ export const CHUNK_RECOVERY_SCRIPT = `(function () {
       location.reload();
     } else {
       showBanner();
-      if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", function () { unhide(document); });
-      else unhide(document);
+      if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", function () { unhide(document); fillFromSaved(); });
+      else { unhide(document); fillFromSaved(); }
     }
     notify();
     setTimeout(plainFallback, 2500);
   }
 
+  // Leaving the page aborts chunk downloads still in flight, and those fire "error" too:
+  // not a failure. (Reset after 3 s in case the navigation was cancelled, e.g. a tel: link.)
+  var leaving = false, leaveTimer;
+  function markLeaving() { leaving = true; clearTimeout(leaveTimer); leaveTimer = setTimeout(function () { leaving = false; }, 3000); }
+  window.addEventListener("beforeunload", markLeaving);
+  window.addEventListener("pagehide", markLeaving);
+
   // Resource errors don't bubble, but window sees them in the capture phase, before
   // webpack's own handler turns them into a ChunkLoadError.
   window.addEventListener("error", function (e) {
-    if (pageHydrated()) return;
+    if (leaving || pageHydrated()) return;
     var t = e.target;
     if (t && t.tagName === "SCRIPT" && isChunk(t.src)) fail(t.src);
     else if (isChunkError(e.error)) fail(e.error.message);
   }, true);
-  window.addEventListener("unhandledrejection", function (e) { if (!pageHydrated() && isChunkError(e.reason)) fail(e.reason.message); });
+  window.addEventListener("unhandledrejection", function (e) { if (!leaving && !pageHydrated() && isChunkError(e.reason)) fail(e.reason.message); });
 
   // A form that React hasn't taken over would submit natively: a GET to this URL with the
   // phone number in the query string. Stop that, and say why (never a silent failure).
@@ -281,6 +316,7 @@ export const CHUNK_RECOVERY_SCRIPT = `(function () {
       restoreHead();
       document.body.innerHTML = '<div id="bl-recovery">' + html + "</div>";
       dedupeLd();
+      fillFromSaved();
       showBanner();
     });
   }
@@ -288,9 +324,15 @@ export const CHUNK_RECOVERY_SCRIPT = `(function () {
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", takeHead); else takeHead();
 
   window.__blRecovery = {
-    state: st, fail: fail, isChunkError: isChunkError, getSnapshot: getSnapshot, restoreHead: restoreHead, dedupeLd: dedupeLd,
+    state: st, fail: fail, isChunkError: isChunkError, getSnapshot: getSnapshot, restoreHead: restoreHead, dedupeLd: dedupeLd, fillFromSaved: fillFromSaved,
     reloadNow: reloadNow,
     subscribe: function (fn) { st.listeners.push(fn); }
   };
+  // Saved form values are only for the reload right after a failure: drop old ones.
+  (function () {
+    var s = store(), raw = s && s.getItem(FORM_KEY);
+    if (!raw) return;
+    try { if (Date.now() - JSON.parse(raw).t > FORM_TTL) s.removeItem(FORM_KEY); } catch (e) { s.removeItem(FORM_KEY); }
+  })();
   watchHydration();
 })();`;

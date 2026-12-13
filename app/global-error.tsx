@@ -17,6 +17,7 @@ type Recovery = {
   getSnapshot: () => Promise<string | null>;
   restoreHead: () => void;
   dedupeLd: () => void;
+  fillFromSaved: () => void;
   reloadNow: () => void;
   subscribe: (fn: () => void) => void;
 };
@@ -46,7 +47,9 @@ export default function GlobalError({ error }: { error: Error & { digest?: strin
   }, [error]);
 
   useEffect(() => {
-    if (html) window.__blRecovery?.dedupeLd();
+    if (!html) return;
+    window.__blRecovery?.dedupeLd();
+    window.__blRecovery?.fillFromSaved();
   }, [html]);
 
   const reload = () => {
