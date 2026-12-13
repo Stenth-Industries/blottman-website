@@ -33,7 +33,10 @@ export default function Footer() {
 
         <div className="flex flex-col items-center gap-5 text-center sm:flex-row sm:justify-between sm:text-left">
           <div>
-            <p className="font-display text-lg uppercase tracking-wide text-white">{BUSINESS_NAME}</p>
+            {/* Links home: the offence pages otherwise have no link back to the homepage. */}
+            <p className="font-display text-lg uppercase tracking-wide text-white">
+              <Link href="/" className="transition-colors hover:text-gold">{BUSINESS_NAME}</Link>
+            </p>
             <p className="mt-1 text-[13px]">Ontario traffic-ticket defence · Licensed paralegal</p>
           </div>
 
