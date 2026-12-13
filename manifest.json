@@ -1,0 +1,52 @@
+{
+  "origin": "https://blottman.ca",
+  "sha": "d6c37eaae3d9862e750a147fae5ff547a231f961",
+  "updated": "2026-12-13T06:30:19.834Z",
+  "pages": {
+    "https://blottman.ca/": {
+      "hash": "d04067fb35d52f771a2e1424f8d1ef7be4a10a8a4874cd60cd0445d6d85925e1",
+      "changed": "2026-12-13T06:30:19.834Z"
+    },
+    "https://blottman.ca/careless-driving": {
+      "hash": "d2adf8a6c091041865b02a4251ef54973dff645718159c6524c03a01c7267c54",
+      "changed": "2026-12-13T06:30:19.834Z"
+    },
+    "https://blottman.ca/cell-phone": {
+      "hash": "3f34097e5b00fae149f38a93ec9cae5391010055225063d84213fd852ac38b84",
+      "changed": "2026-12-13T06:30:19.834Z"
+    },
+    "https://blottman.ca/disobey-sign": {
+      "hash": "5f3fc237ca25c8982daa3cd09952fb33bde250ba48766c16e5a4e88818bfabd7",
+      "changed": "2026-12-13T06:30:19.834Z"
+    },
+    "https://blottman.ca/driving-under-suspension": {
+      "hash": "1ffc3ac4478c6b3ac2658f2859f7584de7d43d6092a530a7cc4dc0295e57e8c0",
+      "changed": "2026-12-13T06:30:19.834Z"
+    },
+    "https://blottman.ca/fail-to-stop": {
+      "hash": "7b66eb4058d6ceeb7c5e9a4a9263a1c3a148eb57e385b8c6f05e2b60784a3325",
+      "changed": "2026-12-13T06:30:19.834Z"
+    },
+    "https://blottman.ca/no-insurance": {
+      "hash": "b592f095cae35a9e017bf0aa68957c38a85f0190b87a8fbf15511f81af0b6540",
+      "changed": "2026-12-13T06:30:19.834Z"
+    },
+    "https://blottman.ca/no-licence": {
+      "hash": "8c1aea52b5510c8dca3e43a7d441199535c763fd103f10dbe68eaae963c150eb",
+      "changed": "2026-12-13T06:30:19.834Z"
+    },
+    "https://blottman.ca/privacy": {
+      "hash": "c4aa00fdd9589b4104ea9da226c809c09896eca4acd0da263b24a9df097c8e45",
+      "changed": "2026-12-13T06:30:19.834Z"
+    },
+    "https://blottman.ca/speeding": {
+      "hash": "2eb43134a2b922c4627d1ffa5e75dc6ca38ebe8d09ace8e9784e2cf193793603",
+      "changed": "2026-12-13T06:30:19.834Z"
+    },
+    "https://blottman.ca/stunt-driving": {
+      "hash": "83cbf2fbd40a433a15177c432c4c35698ca13b4e29f7def1c5edea03a27480c0",
+      "changed": "2026-12-13T06:30:19.834Z"
+    }
+  },
+  "pending": []
+}
