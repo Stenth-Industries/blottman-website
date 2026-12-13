@@ -131,7 +131,16 @@ export async function waitForRelease(fetchImpl, origin, sha, { attempts = 10, de
   return { ok: false, seen };
 }
 
-export async function submit(fetchImpl, endpoint, body, { sleep, maxAttempts = 3, baseDelayMs = 5000 }) {
+// Retry-After is either delay-seconds or an HTTP-date (RFC 9110). Returns ms to wait, or null if absent/invalid.
+export function retryAfterMs(value, now = () => new Date()) {
+  if (!value) return null;
+  const v = value.trim();
+  if (/^\d+$/.test(v)) return Number(v) * 1000;
+  const at = Date.parse(v);
+  return Number.isNaN(at) ? null : Math.max(0, at - now().getTime());
+}
+
+export async function submit(fetchImpl, endpoint, body, { sleep, now = () => new Date(), maxAttempts = 3, baseDelayMs = 5000 }) {
   let last = { status: 0, error: "not sent" };
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     let res;
@@ -144,8 +153,8 @@ export async function submit(fetchImpl, endpoint, body, { sleep, maxAttempts = 3
       if (!(res.status === 429 || res.status >= 500)) return { ok: false, retryable: false, ...last }; // 400/403/422: fix, don't hammer
     }
     if (attempt < maxAttempts) {
-      const ra = res && Number(res.headers.get("retry-after"));
-      await sleep(ra > 0 ? Math.min(ra * 1000, 60000) : baseDelayMs * 3 ** (attempt - 1));
+      const wait = retryAfterMs(res && res.headers.get("retry-after"), now);
+      await sleep(wait != null ? Math.min(wait, 60000) : baseDelayMs * 3 ** (attempt - 1));
     }
   }
   return { ok: false, retryable: true, ...last };
@@ -257,7 +266,7 @@ export async function run(opts) {
   for (let i = 0; i < urlList.length; i += MAX_BATCH) {
     const batch = urlList.slice(i, i + MAX_BATCH);
     const host = new URL(origin).host;
-    results.push({ batch, ...(await submit(fetchImpl, config.endpoint, { host, key: key.key, keyLocation: `${origin}/${config.keyFile}`, urlList: batch }, { sleep })) });
+    results.push({ batch, ...(await submit(fetchImpl, config.endpoint, { host, key: key.key, keyLocation: `${origin}/${config.keyFile}`, urlList: batch }, { sleep, now })) });
   }
   const failedUrls = results.filter((r) => !r.ok).flatMap((r) => r.batch);
   const statuses = results.map((r) => r.status);

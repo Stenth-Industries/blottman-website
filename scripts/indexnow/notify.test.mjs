@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { run, normalizeUrl, parseSitemap, extractPage, fingerprint } from "./notify.mjs";
+import { run, normalizeUrl, parseSitemap, extractPage, fingerprint, retryAfterMs } from "./notify.mjs";
 
 const ORIGIN = "https://blottman.ca";
 const SHA = "a".repeat(40);
@@ -220,4 +220,22 @@ test("dry-run never POSTs but advances the manifest", async () => {
   const r = await run(base(dir, fetchImpl, { mode: "dry-run" }));
   assert.equal(r.status, "dry-run"); assert.deepEqual(r.urls, [`${ORIGIN}/speeding`]); assert.equal(s.posts.length, 0);
   assert.equal((await run(base(dir, fetchImpl, { mode: "dry-run" }))).status, "no-changes");
+});
+
+test("Retry-After: delay-seconds and HTTP-date forms are honoured, capped at 60 s", async () => {
+  const now = () => new Date("2026-12-13T12:00:00Z");
+  assert.equal(retryAfterMs("7", now), 7000);
+  assert.equal(retryAfterMs("Sun, 13 Dec 2026 12:00:20 GMT", now), 20000);
+  assert.equal(retryAfterMs("Sun, 13 Dec 2026 11:59:00 GMT", now), 0);
+  assert.equal(retryAfterMs("soon", now), null);
+  assert.equal(retryAfterMs(null, now), null);
+  const { dir, fetchImpl: f0, s } = await baselined({ receiver: [429, 200] });
+  const fetchImpl = async (url, init) => {
+    if (url === config.endpoint && s.receiver.length > 1) { s.posts.push(JSON.parse(init.body)); s.receiver.shift();
+      return new Response(null, { status: 429, headers: { "retry-after": "Sun, 13 Dec 2026 12:05:00 GMT" } }); }
+    return f0(url, init);
+  };
+  s.routes["/speeding"] = "Changed"; sleeps.length = 0;
+  const r = await run(base(dir, fetchImpl, { now }));
+  assert.equal(r.status, "received"); assert.deepEqual(sleeps, [60000], "5-minute date is capped at 60 s");
 });
