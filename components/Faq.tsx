@@ -72,6 +72,7 @@ export default function Faq() {
                     </span>
                   </button>
                   <div
+                    data-faq-answer
                     className={`grid overflow-hidden transition-all duration-500 ease-in-out ${
                       isOpen ? "grid-rows-[1fr] pb-8 opacity-100" : "grid-rows-[0fr] opacity-0"
                     }`}
