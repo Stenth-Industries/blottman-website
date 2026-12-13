@@ -5,6 +5,7 @@ import { Analytics } from "@vercel/analytics/next";
 import MotionProvider from "@/components/MotionProvider";
 import { PHONE_DISPLAY } from "@/lib/content";
 import { SITE_URL, SITE_TITLE, SITE_DESCRIPTION, businessGraph, ldGraph } from "@/lib/seo";
+import { CHUNK_RECOVERY_SCRIPT } from "@/lib/chunk-recovery";
 import "./globals.css";
 
 // Business + website structured data (one stable @id for the business, referenced
@@ -70,6 +71,11 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en" className={`${anton.variable} ${poppins.variable}`}>
+      <head>
+        {/* Must run before any Next.js chunk: recovers from a chunk that fails to load
+            (one controlled reload, then the server-rendered page). lib/chunk-recovery.ts */}
+        <script id="chunk-recovery" dangerouslySetInnerHTML={{ __html: CHUNK_RECOVERY_SCRIPT }} />
+      </head>
       <body className="font-sans">
         <script
           type="application/ld+json"

@@ -113,3 +113,11 @@ body {
     display: none;
   }
 }
+
+/* lib/chunk-recovery.ts sets data-chunk-error when the page's JavaScript failed to load.
+   The FAQ accordion can't be opened then, so show every answer. */
+html[data-chunk-error] [data-faq-answer] {
+  grid-template-rows: 1fr !important;
+  opacity: 1 !important;
+  padding-bottom: 2rem;
+}
