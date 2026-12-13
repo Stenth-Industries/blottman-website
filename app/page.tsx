@@ -12,19 +12,11 @@ import FloatingActions from "@/components/FloatingActions";
 import LeadPopup from "@/components/LeadPopup";
 import NoInsuranceBanner from "@/components/NoInsuranceBanner";
 import Footer from "@/components/Footer";
-import { FAQS } from "@/lib/content";
+import { faqNode, ldGraph } from "@/lib/seo";
 
-// FAQPage structured data — makes the FAQ eligible for Google rich results.
-// Generated from the same FAQS array the Faq component renders, so it never drifts.
-const faqJsonLd = {
-  "@context": "https://schema.org",
-  "@type": "FAQPage",
-  mainEntity: FAQS.map(({ q, a }) => ({
-    "@type": "Question",
-    name: q,
-    acceptedAnswer: { "@type": "Answer", text: a },
-  })),
-};
+// FAQPage structured data, built from the same FAQS array the Faq component
+// renders (lib/seo.ts), so the markup never drifts from the visible answers.
+const pageLd = ldGraph([faqNode("/")]);
 
 // Single conversion-focused landing page — no site header or footer.
 // Styled after gardewilson.com.au: black + gold, heavy condensed headlines.
@@ -41,7 +33,7 @@ export default function Home() {
     <main>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd) }}
+        dangerouslySetInnerHTML={{ __html: pageLd }}
       />
       <Hero />
       <QuickForm />

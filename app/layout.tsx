@@ -3,32 +3,13 @@ import { Anton, Poppins } from "next/font/google";
 import Script from "next/script";
 import { Analytics } from "@vercel/analytics/next";
 import MotionProvider from "@/components/MotionProvider";
-import { PHONE_TEL, PHONE_DISPLAY, GOOGLE_RATING } from "@/lib/content";
+import { PHONE_DISPLAY } from "@/lib/content";
+import { SITE_URL, SITE_TITLE, SITE_DESCRIPTION, businessGraph, ldGraph } from "@/lib/seo";
 import "./globals.css";
 
-const SITE_URL = "https://blottman.ca";
-const SITE_TITLE = "Ontario Traffic Ticket Defence, Protect Your Record | Blottman Legal Services";
-const SITE_DESCRIPTION =
-  "Fight speeding, careless, stunt driving and other Ontario traffic tickets. We work to protect your driving record and insurance rates. Free case review.";
-
-// LegalService structured data — local-SEO signal (name, phone, area served,
-// service type) rendered on every page so Google can identify the business.
-const businessJsonLd = {
-  "@context": "https://schema.org",
-  "@type": "LegalService",
-  name: "Blottman Legal Services",
-  description: SITE_DESCRIPTION,
-  url: SITE_URL,
-  telephone: PHONE_TEL,
-  priceRange: "$$",
-  areaServed: { "@type": "AdministrativeArea", name: "Ontario, Canada" },
-  address: { "@type": "PostalAddress", addressRegion: "ON", addressCountry: "CA" },
-  aggregateRating: {
-    "@type": "AggregateRating",
-    ratingValue: GOOGLE_RATING.rating,
-    reviewCount: GOOGLE_RATING.reviews,
-  },
-};
+// Business + website structured data (one stable @id for the business, referenced
+// by every page's own nodes). Built in lib/seo.ts.
+const businessLd = ldGraph(businessGraph);
 
 // Anton ≈ the heavy condensed "Thunder" display face used on gardewilson.com.au
 const anton = Anton({
@@ -92,7 +73,7 @@ export default function RootLayout({
       <body className="font-sans">
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(businessJsonLd) }}
+          dangerouslySetInnerHTML={{ __html: businessLd }}
         />
         <MotionProvider>{children}</MotionProvider>
         <Analytics />

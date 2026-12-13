@@ -1,13 +1,18 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import Footer from "@/components/Footer";
+import { pageMetadata } from "@/lib/seo";
 import { BUSINESS_NAME, CONTACT_EMAIL, PHONE_DISPLAY, PHONE_TEL } from "@/lib/content";
 
+// Own Open Graph/Twitter tags: without them this page inherited the homepage's
+// og:url and og:title from app/layout.tsx.
 export const metadata: Metadata = {
-  title: `Privacy Policy | ${BUSINESS_NAME}`,
-  description: `How ${BUSINESS_NAME} collects, uses, and protects the information you provide through our website.`,
+  ...pageMetadata({
+    path: "/privacy",
+    title: `Privacy Policy | ${BUSINESS_NAME}`,
+    description: `How ${BUSINESS_NAME} collects, uses, and protects the information you provide through our website.`,
+  }),
   robots: { index: true, follow: true },
-  alternates: { canonical: "/privacy" },
 };
 
 // Last reviewed date shown on the policy. Update when the policy text changes.

@@ -10,28 +10,20 @@ import FloatingActions from "@/components/FloatingActions";
 import LeadPopup from "@/components/LeadPopup";
 import Footer from "@/components/Footer";
 import OffenseDetails from "@/components/OffenseDetails";
-import { FAQS, SLUG_CHARGE, type TicketPage } from "@/lib/content";
-
-// FAQPage JSON-LD (same FAQs as the homepage) so each ticket page is eligible
-// for rich results too.
-const faqJsonLd = {
-  "@context": "https://schema.org",
-  "@type": "FAQPage",
-  mainEntity: FAQS.map(({ q, a }) => ({
-    "@type": "Question",
-    name: q,
-    acceptedAnswer: { "@type": "Answer", text: a },
-  })),
-};
+import { SLUG_CHARGE, type TicketPage } from "@/lib/content";
+import { faqNode, ldGraph, serviceNode } from "@/lib/seo";
 
 // Reusable SKAG landing template. Renders the shared trust sections with a hero
 // + intro matched to one ticket type (TicketPage). Each per-ticket route
 // (app/<slug>/page.tsx) just hands its TICKET_PAGES entry to this. Keeps every
 // ticket page on-brand and fully tracked (same QuoteForm → /api/lead).
 export default function TicketLanding({ page }: { page: TicketPage }) {
+  // This page's Service (provided by the sitewide #business) + its FAQPage, which
+  // matches the <Faq /> rendered below.
+  const pageLd = ldGraph([serviceNode(page), faqNode(`/${page.slug}`)]);
   return (
     <main>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: pageLd }} />
       <Hero
         eyebrow={page.eyebrow}
         titleLine1={page.titleLine1}
