@@ -1,0 +1,82 @@
+name: IndexNow
+
+# Tells IndexNow (Bing and partners) which canonical URLs changed, after a successful PRODUCTION
+# deployment. Off until the repository variable INDEXNOW_MODE is set to "dry-run" or "live" (docs/indexnow.md).
+# Runs after Vercel has already deployed: a failure here shows as a red run and an operator email, and it
+# never affects the live site. State (last published manifest + history) lives on the "indexnow-state" branch.
+on:
+  deployment_status:
+  workflow_dispatch:
+    inputs:
+      note:
+        description: "Re-run against what production serves now (retries pending URLs)"
+        required: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: indexnow
+  cancel-in-progress: false
+
+jobs:
+  notify:
+    # Production deployments only (Vercel names the environment "Production", sometimes "Production – <project>").
+    # The script re-checks the environment and that https://blottman.ca/api/version serves this exact commit.
+    if: >-
+      (vars.INDEXNOW_MODE == 'dry-run' || vars.INDEXNOW_MODE == 'live') &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event.deployment_status.state == 'success' && startsWith(github.event.deployment.environment, 'Production')))
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.deployment.sha || github.sha }}
+          sparse-checkout: scripts/indexnow
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Load notification state
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir .indexnow-state && cd .indexnow-state
+          git init -q
+          git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          if git fetch -q --depth=1 origin indexnow-state; then
+            git checkout -q -b indexnow-state FETCH_HEAD
+          else
+            git checkout -q --orphan indexnow-state
+            # This branch only stores JSON: never let Vercel build it.
+            printf '{ "git": { "deploymentEnabled": false } }\n' > vercel.json
+            printf 'IndexNow notifier state. Written by .github/workflows/indexnow.yml on main. Do not edit by hand.\n' > README.md
+          fi
+
+      - name: Notify IndexNow
+        id: notify
+        continue-on-error: true
+        run: >-
+          node scripts/indexnow/notify.mjs
+          --mode "${{ vars.INDEXNOW_MODE }}"
+          --sha "${{ github.event.deployment.sha || github.sha }}"
+          --environment "${{ github.event.deployment.environment || 'Production' }}"
+          --deployment-id "${{ github.event.deployment.id || github.run_id }}"
+          --state-dir .indexnow-state
+
+      - name: Save notification state
+        if: always()
+        run: |
+          cd .indexnow-state
+          git add -A
+          git diff --cached --quiet && exit 0
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -q -m "IndexNow state for ${{ github.event.deployment.sha || github.sha }}"
+          git push -q origin HEAD:indexnow-state
+
+      - name: Report notification failure
+        if: steps.notify.outcome == 'failure'
+        run: |
+          echo "::error::IndexNow notification failed. The site is unaffected. See the log above and docs/indexnow.md; pending URLs are retried on the next production deploy or a manual run."
+          exit 1
