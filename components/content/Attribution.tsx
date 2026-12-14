@@ -1,16 +1,13 @@
 import Link from "next/link";
 import { BUSINESS_NAME } from "@/lib/content";
 import type { Person } from "@/lib/people";
-import { GATED_PAGES, isPublished, type Gated } from "@/lib/publishing";
+import { isGatedPath, isPagePublished } from "@/lib/gate";
 import ReviewDates from "./ReviewDates";
 
 // Who wrote it and which licensed professional reviewed it. The reviewer is shown by
 // name with her Law Society record, so readers can check, and with a link to her
 // profile only once that page is itself published (never a link to a 404).
-const profileLive = (path: string) => {
-  const entry = (GATED_PAGES as Record<string, Gated>)[path];
-  return entry ? isPublished(path, entry) : false;
-};
+const profileLive = (path: string) => (isGatedPath(path) ? isPagePublished(path) : false);
 export default function Attribution({
   author,
   reviewer,

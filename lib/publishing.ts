@@ -15,6 +15,8 @@
 // No imports on purpose: scripts/publishing.test.mjs loads this file directly in Node.
 // ---------------------------------------------------------------------------
 
+import { createHash } from "node:crypto";
+
 export type ISODate = string; // YYYY-MM-DD
 
 export type Approval = {
@@ -31,6 +33,12 @@ export type Approval = {
    * Names and dates alone are not an approval.
    */
   record: { ref: string; sha256: string };
+  /**
+   * SHA-256 of the exact content that was approved (contentHash() of the article or page
+   * content). Any later edit changes the hash and the build fails until the page is
+   * approved again, so a published page can never drift from what Leslie signed off.
+   */
+  contentSha256: string;
 };
 
 // People who may review legal substance: licensees on the Law Society of Ontario register.
@@ -85,6 +93,24 @@ function hostOf(url: string): string | null {
   }
 }
 
+/** Deterministic JSON (sorted keys) so the hash depends only on content, not key order. */
+function stable(v: unknown): string {
+  if (Array.isArray(v)) return `[${v.map(stable).join(",")}]`;
+  if (v && typeof v === "object")
+    return `{${Object.keys(v as object).sort().filter((k) => (v as Record<string, unknown>)[k] !== undefined)
+      .map((k) => `${JSON.stringify(k)}:${stable((v as Record<string, unknown>)[k])}`).join(",")}}`;
+  return JSON.stringify(v ?? null);
+}
+
+/** Fingerprint of approved content. Articles: the article without its `publication` field. */
+export function contentHash(content: unknown): string {
+  if (content && typeof content === "object" && !Array.isArray(content) && "publication" in (content as object)) {
+    const { publication: _omit, ...rest } = content as Record<string, unknown>;
+    content = rest;
+  }
+  return createHash("sha256").update(stable(content)).digest("hex");
+}
+
 /** Every reason this entry may not be published. Empty for a draft or a complete approval. */
 export function publicationProblems(entry: Gated, today: Date = new Date()): string[] {
   const p = entry.publication;
@@ -101,6 +127,7 @@ export function publicationProblems(entry: Gated, today: Date = new Date()): str
   if (!/^content\/approvals\/[A-Za-z0-9._\/-]+\.(pdf|eml|docx|md)$/.test(ref))
     problems.push(`record.ref must point to the signed approval in the private docs repo (content/approvals/...), got "${ref}"`);
   if (!/^[a-f0-9]{64}$/.test(a.record?.sha256 ?? "")) problems.push("record.sha256 must be the 64-character SHA-256 of the approval record");
+  if (!/^[a-f0-9]{64}$/.test(a.contentSha256 ?? "")) problems.push("contentSha256 must be the 64-character contentHash() of the approved content");
   for (const [field, d] of [["approvedOn", a.approvedOn], ["reviewedOn", a.reviewedOn]] as const) {
     if (!isIsoDate(d ?? "")) problems.push(`${field} must be a YYYY-MM-DD date (got "${d ?? ""}")`);
     else if (d > todayIso) problems.push(`${field} ${d} is in the future`);
@@ -125,10 +152,22 @@ export function assertPublishable(label: string, entry: Gated, today?: Date): vo
   if (problems.length) throw new Error(`Publication gate: "${label}" is marked approved but cannot be published:\n- ${problems.join("\n- ")}`);
 }
 
-/** True only for an approved entry that passes every rule. Use this in routes and the sitemap. */
-export function isPublished(label: string, entry: Gated, today?: Date): boolean {
+/**
+ * True only for an approved entry that passes every rule AND whose content is unchanged since
+ * approval. `content` is what the page shows (see lib/gate.ts and lib/articles). Throws, failing
+ * the build, when approved content has changed: that needs a renewed approval.
+ */
+export function isPublished(label: string, entry: Gated, today?: Date, content?: unknown): boolean {
   if (entry.publication.status !== "approved") return false;
   assertPublishable(label, entry, today);
+  if (content === undefined)
+    throw new Error(`Publication gate: "${label}" is approved but no content was supplied to check against its approval.`);
+  const now = contentHash(content);
+  if (now !== entry.publication.approval.contentSha256)
+    throw new Error(
+      `Publication gate: "${label}" has changed since it was approved (approved ${entry.publication.approval.contentSha256.slice(0, 12)}, now ${now.slice(0, 12)}). ` +
+        `Get a renewed review and approval, then record contentSha256 = ${now}.`,
+    );
   return true;
 }
 
@@ -144,4 +183,4 @@ export const GATED_PAGES = {
 
 export type GatedPath = keyof typeof GATED_PAGES;
 
-export const isPagePublished = (path: GatedPath, today?: Date) => isPublished(path, GATED_PAGES[path] as Gated, today);
+// Pages are checked with their content in lib/gate.ts (isPagePublished there).

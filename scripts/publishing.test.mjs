@@ -5,13 +5,14 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { publicationProblems, isPublished, assertPublishable, GATED_PAGES } from "../lib/publishing.ts";
+import { publicationProblems, isPublished, assertPublishable, contentHash, GATED_PAGES } from "../lib/publishing.ts";
 
 const TODAY = new Date("2027-01-15T12:00:00Z");
+const CONTENT = { slug: "synthetic", directAnswer: "Synthetic answer, 2 demerit points." };
 const approved = (over = {}) => ({
   status: "approved",
   approval: { approvedBy: "leslie-rivas", approvedOn: "2027-01-10", reviewedBy: "leslie-rivas", reviewedOn: "2027-01-09",
-    record: { ref: "content/approvals/2027-01-10-synthetic.pdf", sha256: "a".repeat(64) }, ...over },
+    record: { ref: "content/approvals/2027-01-10-synthetic.pdf", sha256: "a".repeat(64) }, contentSha256: contentHash(CONTENT), ...over },
 });
 const SRC = [{ title: "Highway Traffic Act", publisher: "Government of Ontario", url: "https://www.ontario.ca/laws/statute/90h08" }];
 
@@ -22,7 +23,7 @@ test("a draft is never published and has no problems", () => {
 });
 
 test("a complete approval publishes", () => {
-  assert.equal(isPublished("x", { publication: approved(), legal: true, sources: SRC }, TODAY), true);
+  assert.equal(isPublished("x", { publication: approved(), legal: true, sources: SRC }, TODAY, CONTENT), true);
 });
 
 test("approved legal content without official sources fails the build", () => {
@@ -70,7 +71,7 @@ test("articles: only approved slugs are built, nothing else resolves", () => {
 
 test("the sitemap only adds gated pages and articles through the gate", () => {
   const s = readFileSync("app/sitemap.ts", "utf8");
-  assert.match(s, /isPublished\(path, entry\)/);
+  assert.match(s, /isPagePublished\(path\)/);
   assert.match(s, /publishedArticles\(\)/);
   assert.doesNotMatch(s, /about\/leslie-rivas|\/fees|free-case-review|"\/resources/);
 });
@@ -96,4 +97,26 @@ test("no draft markers in website source (repo is public)", () => {
   const marker = /\[(LESLIE|CONFIRM|ADD|TODO)[:\]\s]|\bDRAFT:|Not reviewed by a licensed professional/;
   const hits = files.filter((f) => marker.test(readFileSync(f, "utf8")));
   assert.deepEqual(hits, [], "draft markers found; drafts belong in the private docs repo");
+});
+
+test("approved content that changes afterwards fails the build until re-approved", () => {
+  const e = { publication: approved(), legal: true, sources: SRC };
+  const edited = { ...CONTENT, directAnswer: "Synthetic answer, 3 demerit points." };
+  assert.throws(() => isPublished("x", e, TODAY, edited), /changed since it was approved/);
+  assert.throws(() => isPublished("x", e, TODAY), /no content was supplied/);
+  assert.match(publicationProblems({ publication: approved({ contentSha256: "" }), legal: false, sources: [] }, TODAY).join("\n"), /contentSha256/);
+});
+
+test("the content hash ignores key order and the publication field, nothing else", () => {
+  const a = { slug: "s", title: "T", publication: { status: "draft" } };
+  const b = { title: "T", slug: "s", publication: approved() };
+  assert.equal(contentHash(a), contentHash(b));
+  assert.notEqual(contentHash(a), contentHash({ ...a, title: "T." }));
+});
+
+test("every gated page and article is checked against its content", () => {
+  assert.match(readFileSync("lib/gate.ts", "utf8"), /isPublished\(path, GATED_PAGES\[path\] as Gated, today, PAGE_CONTENT\[path\]\(\)\)/);
+  assert.match(readFileSync("lib/articles/index.ts", "utf8"), /isPublished\(`\/resources\/\$\{a\.slug\}`, a, today, a\)/);
+  for (const f of ["app/sitemap.ts", "components/content/Attribution.tsx"])
+    assert.doesNotMatch(readFileSync(f, "utf8"), /from "@\/lib\/publishing";[\s\S]*isPublished\(/, f);
 });

@@ -7,7 +7,7 @@ import type { Article } from "./types";
 export const ARTICLES: Article[] = [];
 
 export const publishedArticles = (today?: Date): Article[] =>
-  ARTICLES.filter((a) => isPublished(`/resources/${a.slug}`, a, today));
+  ARTICLES.filter((a) => isPublished(`/resources/${a.slug}`, a, today, a));
 
 export const findPublishedArticle = (slug: string): Article | undefined =>
   publishedArticles().find((a) => a.slug === slug);

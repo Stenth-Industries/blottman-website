@@ -10,6 +10,8 @@ They are server-rendered, so their text is in the HTML and does not depend on an
   - `reviewedBy` must be a key of `LICENSED_REVIEWERS` (a licensee checked on the LSO register). `approvedBy` must be a key of `CLIENT_APPROVERS`. Free-text names, "Stenth", "Claude" and placeholders are rejected.
   - `record` is `{ ref, sha256 }`. `ref` is the signed approval in the private docs repo (`content/approvals/...`): the returned review pack or the approving email saved as PDF. `sha256` is that file's hash, so every published page is tied to one checkable document.
   - A review dated before the reviewer's licence start date is rejected.
+  - `contentSha256` ties the approval to the exact content approved: `contentHash()` of the article (without `publication`) or of the page content in `lib/gate.ts`. **Any later edit fails the build** with "changed since it was approved" until the change is reviewed and approved again and the new hash recorded. To get the hash, set `contentSha256` to 64 zeros and run `npm run build`: the error prints the current hash. Record it only after checking the content matches the revision Leslie approved, and note it next to the signed record in the docs repo.
+  - Public metadata only: the repo shows a reviewer id, dates, a file path and two hashes. The signed document itself stays in the private docs repo; name approval files generically (e.g. `2027-01-10-disobey-sign.pdf`), never with personal details.
   - Dates are `YYYY-MM-DD` and not in the future. Approval happens on or after the review date.
   - Legal content (`legal: true`) needs at least one official source on an allowed host (`OFFICIAL_SOURCE_HOSTS`).
 - An approved entry that breaks a rule **fails the build**, so a half-filled approval never goes live.

@@ -4,7 +4,8 @@ import ArticleLayout from "@/components/content/ArticleLayout";
 import { findPublishedArticle, publishedArticles } from "@/lib/articles";
 import { BUSINESS_NAME } from "@/lib/content";
 import { LESLIE, PEOPLE } from "@/lib/people";
-import { LICENSED_REVIEWERS, isPagePublished, type GatedPath } from "@/lib/publishing";
+import { LICENSED_REVIEWERS, type GatedPath } from "@/lib/publishing";
+import { isPagePublished } from "@/lib/gate";
 import { articleFaqNode, articleNodes, breadcrumbNode, ldGraph, pageMetadata, personId, personNode, BUSINESS_ID } from "@/lib/seo";
 
 // Only approved articles are built; any other slug is a 404 (dynamicParams = false).
