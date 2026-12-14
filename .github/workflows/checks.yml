@@ -27,9 +27,13 @@ jobs:
         run: npm run test:guardrails
       - name: IndexNow notifier tests (mocked, no network)
         run: npm run test:indexnow
+      - name: Publication gate tests (drafts stay private)
+        run: npm run test:publishing
       - name: Typecheck
         run: npx tsc --noEmit
       - name: Production build
         run: npm run build
         env:
           NEXT_TELEMETRY_DISABLED: "1"
+      - name: Publication check on the built site (drafts are real 404s, sitemap holds approved pages only)
+        run: npm run check:publishing

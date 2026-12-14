@@ -10,7 +10,9 @@
     "guardrails": "node scripts/guardrails.mjs",
     "test:guardrails": "node scripts/test-guardrails.mjs",
     "test:indexnow": "node --test scripts/indexnow/notify.test.mjs",
-    "check": "npm run guardrails && npm run test:guardrails && npm run test:indexnow && tsc --noEmit && next build"
+    "check": "npm run guardrails && npm run test:guardrails && npm run test:indexnow && npm run test:publishing && tsc --noEmit && next build && npm run check:publishing",
+    "test:publishing": "node --experimental-strip-types --test scripts/publishing.test.mjs",
+    "check:publishing": "node --experimental-strip-types scripts/check-publishing.mjs"
   },
   "dependencies": {
     "@vercel/analytics": "^2.0.1",
