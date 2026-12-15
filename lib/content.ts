@@ -85,7 +85,11 @@ export const CHARGE_OPTIONS: { value: string; label: string }[] = [
   { value: "No Insurance", label: "No Insurance" },
   { value: "No Licence", label: "No / Expired Licence" },
   { value: "Disobey Sign", label: "Disobey Sign / Red Light" },
-  { value: "Fail to Remain", label: "Fail to Remain / Stop" },
+  // "Fail to Stop" (stop sign / red light, 3 points) and "Fail to Remain" (collision scene, 7 points)
+  // are different charges. "Fail to Remain" keeps its old value so Lead Tracker history stays comparable;
+  // rows before 2026-12 from /fail-to-stop that say "Fail to Remain" were most likely stop-sign tickets.
+  { value: "Fail to Stop", label: "Fail to Stop (Stop Sign / Red Light)" },
+  { value: "Fail to Remain", label: "Fail to Remain (Collision)" },
   { value: "Other", label: "Other" },
 ];
 
@@ -100,7 +104,7 @@ export const SLUG_CHARGE: Record<string, string> = {
   "no-insurance": "No Insurance",
   "no-licence": "No Licence",
   "disobey-sign": "Disobey Sign",
-  "fail-to-stop": "Fail to Remain",
+  "fail-to-stop": "Fail to Stop",
 };
 
 // ---------------------------------------------------------------------------
@@ -291,7 +295,7 @@ export const TICKET_PAGES: Record<string, TicketPage> = {
       "Disobeying a sign adds demerit points to your driving record. Paying the ticket is an automatic guilty plea—fight it to protect your abstract.",
         bgImage: "/disobey_dark_bg.png",
     consequences: [
-      { icon: "points", titleValue: "2 to 3", titleLabel: "Demerit Points", description: "Most disobey sign tickets carry 2 to 3 demerit points." },
+      { icon: "points", titleValue: "2", titleLabel: "Demerit Points", description: "A disobey sign conviction adds 2 demerit points. A stop sign or red light charge is different and carries 3." },
       { icon: "record", titleValue: "3 Years", titleLabel: "On Your Record", description: "The conviction stays on your abstract for three years." },
       { icon: "fine", titleValue: "Set Fine", titleLabel: "Fines & Surcharges", description: "A standard fine applies upon conviction." }
     ],
@@ -326,7 +330,7 @@ export const TICKET_PAGES: Record<string, TicketPage> = {
     consequences: [
       { icon: "fine", titleValue: "Up to $25,000", titleLabel: "In Fines", description: "A first conviction ranges from $5,000 to $25,000 (rising to $10,000–$50,000 for a subsequent one), plus a 25% surcharge." },
       { icon: "suspend", titleValue: "Up to 1 Year", titleLabel: "Licence Suspension", description: "Your licence can be suspended for up to one year." },
-      { icon: "impound", titleValue: "Up to 3 Months", titleLabel: "Vehicle Impound", description: "Your vehicle may be impounded for up to 3 months." }
+      { icon: "impound", titleValue: "Up to 3 Months", titleLabel: "Vehicle Impound", description: "On conviction, the court may order your vehicle impounded for up to 3 months." }
     ],
     penaltiesHeading: "A no insurance conviction can result in:",
     penalties: [
@@ -424,8 +428,8 @@ export const TICKET_PAGES: Record<string, TicketPage> = {
       "Distracted driving carries brutal penalties in Ontario, including steep fines, heavy demerit points, and an immediate licence suspension.",
         bgImage: "/cell_phone_dark_bg.png",
     consequences: [
-      { icon: "points", titleValue: "3", titleLabel: "Demerit Points", description: "A conviction adds 3 demerit points to your driving record." },
-      { icon: "suspend", titleValue: "3 Days", titleLabel: "Immediate Suspension", description: "A 3-day licence suspension for first-time fully licensed drivers." },
+      { icon: "points", titleValue: "3", titleLabel: "Demerit Points", description: "A first conviction adds 3 demerit points. A second or later conviction within 5 years adds 6." },
+      { icon: "suspend", titleValue: "3 Days", titleLabel: "Licence Suspension", description: "On conviction: a 3-day suspension for a first offence, 7 days for a second and 30 days for a third within 5 years." },
       { icon: "fine", titleValue: "Up to $1,000", titleLabel: "In Fines", description: "A hefty fine if convicted or if you lose at trial." }
     ],
     penaltiesHeading: "A handheld device conviction can result in:",
